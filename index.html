@@ -84,6 +84,98 @@
       background: repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 50% / 20px 20px;
     }
 
+    /* নতুন: কালার পিকার সেকশন */
+    .color-section {
+      background: #f8f9ff;
+      border-radius: 12px;
+      padding: 20px;
+      margin: 16px 0;
+    }
+
+    .color-section h3 {
+      font-size: 16px;
+      color: #333;
+      margin-bottom: 12px;
+    }
+
+    .color-options {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .color-swatch {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 3px solid transparent;
+      transition: 0.2s;
+      position: relative;
+    }
+
+    .color-swatch:hover {
+      transform: scale(1.15);
+    }
+
+    .color-swatch.selected {
+      border-color: #667eea;
+      box-shadow: 0 0 0 2px #fff inset;
+    }
+
+    .color-swatch.no-color {
+      background: repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 50% / 10px 10px;
+    }
+
+    .color-swatch.no-color.selected {
+      border-color: #667eea;
+    }
+
+    .custom-color-wrapper {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 6px 12px;
+      background: #fff;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+      cursor: pointer;
+    }
+
+    .custom-color-wrapper span {
+      font-size: 14px;
+      color: #555;
+    }
+
+    #customColorInput {
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      padding: 0;
+      background: none;
+    }
+
+    #applyColorBtn {
+      display: inline-block;
+      padding: 10px 24px;
+      background: #667eea;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      margin-top: 12px;
+      transition: 0.2s;
+    }
+
+    #applyColorBtn:hover { background: #5568d3; }
+
     .download-btn {
       display: inline-block;
       padding: 14px 32px;
@@ -128,6 +220,29 @@
       </div>
     </div>
 
+    <!-- নতুন: কালার সিলেক্ট সেকশন -->
+    <div id="colorSection" class="color-section hidden">
+      <h3>🎨 ব্যাকগ্রাউন্ড রঙ নির্বাচন করুন (ঐচ্ছিক)</h3>
+      <div class="color-options" id="colorOptions">
+        <div class="color-swatch no-color selected" data-color="transparent" title="কোনো রঙ না (ট্রান্সপারেন্ট)"></div>
+        <div class="color-swatch" data-color="#ffffff" style="background:#ffffff; border:1px solid #ddd;" title="সাদা"></div>
+        <div class="color-swatch" data-color="#000000" style="background:#000000;" title="কালো"></div>
+        <div class="color-swatch" data-color="#2563eb" style="background:#2563eb;" title="নীল"></div>
+        <div class="color-swatch" data-color="#ef4444" style="background:#ef4444;" title="লাল"></div>
+        <div class="color-swatch" data-color="#22c55e" style="background:#22c55e;" title="সবুজ"></div>
+        <div class="color-swatch" data-color="#eab308" style="background:#eab308;" title="হলুদ"></div>
+        <div class="color-swatch" data-color="#a855f7" style="background:#a855f7;" title="বেগুনি"></div>
+      </div>
+
+      <label class="custom-color-wrapper" for="customColorInput">
+        <span>কাস্টম রঙ:</span>
+        <input type="color" id="customColorInput" value="#ff6b6b">
+      </label>
+
+      <br>
+      <button id="applyColorBtn">রঙ প্রয়োগ করুন</button>
+    </div>
+
     <a id="downloadBtn" class="download-btn hidden" download="removed-bg.png">⬇️ ডাউনলোড করুন</a>
   </div>
 
@@ -140,8 +255,14 @@
     const originalImg = document.getElementById('originalImg');
     const resultImg = document.getElementById('resultImg');
     const downloadBtn = document.getElementById('downloadBtn');
+    const colorSection = document.getElementById('colorSection');
+    const colorOptions = document.getElementById('colorOptions');
+    const customColorInput = document.getElementById('customColorInput');
+    const applyColorBtn = document.getElementById('applyColorBtn');
 
     let selectedFile = null;
+    let removedBlob = null;       // মূল ট্রান্সপারেন্ট PNG
+    let selectedColor = 'transparent';
 
     fileInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
@@ -154,6 +275,7 @@
       originalImg.src = URL.createObjectURL(file);
       resultImg.src = '';
       previewEl.classList.remove('hidden');
+      colorSection.classList.add('hidden');
       downloadBtn.classList.add('hidden');
       showStatus('ছবি প্রস্তুত, ব্যাকগ্রাউন্ড রিমুভ করা হচ্ছে...');
       processImage();
@@ -163,7 +285,7 @@
       if (!selectedFile) return;
 
       try {
-        showStatus('প্রথমবার মডেল ডাউনলোড হচ্ছে, অপেক্ষা করুন (কয়েক দশ সেকেন্ড)...');
+        showStatus('প্রথমবার মডেল ডাউনলোড হচ্ছে, অপেক্ষা করুন...');
 
         const blob = await removeBackground(selectedFile, {
           progress: (key, current, total) => {
@@ -174,15 +296,92 @@
           }
         });
 
+        removedBlob = blob;
         const url = URL.createObjectURL(blob);
         resultImg.src = url;
         downloadBtn.href = url;
         downloadBtn.classList.remove('hidden');
-        showStatus('সম্পন্ন! নিচের বাটনে ক্লিক করে ডাউনলোড করুন।');
+        colorSection.classList.remove('hidden');
+        showStatus('সম্পন্ন! চাইলে নিচ থেকে ব্যাকগ্রাউন্ডের রঙ বেছে নিতে পারেন।');
       } catch (err) {
         console.error(err);
         showStatus('ব্যর্থ হয়েছে: ' + err.message, true);
       }
+    }
+
+    // কালার সোয়াচ ক্লিক
+    colorOptions.addEventListener('click', (e) => {
+      const swatch = e.target.closest('.color-swatch');
+      if (!swatch) return;
+      document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+      swatch.classList.add('selected');
+      selectedColor = swatch.dataset.color;
+    });
+
+    // রঙ প্রয়োগ
+    applyColorBtn.addEventListener('click', async () => {
+      if (!removedBlob) return;
+
+      // কাস্টম রঙ নির্বাচিত হলে সেটি ব্যবহার করুন
+      let colorToApply = selectedColor;
+      if (colorToApply === 'custom') {
+        colorToApply = customColorInput.value;
+      }
+
+      if (colorToApply === 'transparent') {
+        // কোনো রঙ না — মূল PNG দেখান
+        const url = URL.createObjectURL(removedBlob);
+        resultImg.src = url;
+        downloadBtn.href = url;
+        showStatus('ট্রান্সপারেন্ট ব্যাকগ্রাউন্ড বজায় রাখা হয়েছে।');
+        return;
+      }
+
+      showStatus('রঙ প্রয়োগ করা হচ্ছে...');
+
+      try {
+        const img = await blobToImage(removedBlob);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+
+        // প্রথমে রঙ ভরুন
+        ctx.fillStyle = colorToApply;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // তারপর ট্রান্সপারেন্ট ছবি আঁকুন
+        ctx.drawImage(img, 0, 0);
+
+        canvas.toBlob((blob) => {
+          const url = URL.createObjectURL(blob);
+          resultImg.src = url;
+          downloadBtn.href = url;
+          showStatus('রঙ প্রয়োগ সম্পন্ন! এখন ডাউনলোড করতে পারেন।');
+        }, 'image/png');
+      } catch (err) {
+        console.error(err);
+        showStatus('রঙ প্রয়োগ ব্যর্থ: ' + err.message, true);
+      }
+    });
+
+    // কাস্টম কালার নির্বাচন করলে সেটিকে selected হিসাবে চিহ্নিত করুন
+    customColorInput.addEventListener('input', () => {
+      document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+      selectedColor = 'custom';
+    });
+
+    function blobToImage(blob) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          resolve(img);
+        };
+        img.onerror = reject;
+        img.src = url;
+      });
     }
 
     function showStatus(msg, isError = false) {
