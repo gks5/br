@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ব্যাকগ্রাউন্ড রিমুভার</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      background: #fff;
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 900px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      text-align: center;
+    }
+
+    h1 { color: #333; margin-bottom: 8px; }
+    .subtitle { color: #666; margin-bottom: 24px; }
+
+    .upload-area { margin: 24px 0; }
+
+    .upload-btn {
+      display: inline-block;
+      padding: 14px 32px;
+      background: #667eea;
+      color: #fff;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 600;
+      transition: 0.2s;
+    }
+
+    .upload-btn:hover { background: #5568d3; }
+
+    .status {
+      padding: 12px;
+      background: #f0f4ff;
+      border-radius: 8px;
+      color: #333;
+      margin: 16px 0;
+    }
+
+    .preview {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 24px 0;
+    }
+
+    .preview-item {
+      background: #f8f9ff;
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .preview-item h3 {
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 8px;
+    }
+
+    .preview-item img {
+      max-width: 100%;
+      max-height: 300px;
+      border-radius: 8px;
+      background: repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 50% / 20px 20px;
+    }
+
+    .download-btn {
+      display: inline-block;
+      padding: 14px 32px;
+      background: #28a745;
+      color: #fff;
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 16px;
+      font-weight: 600;
+      margin-top: 16px;
+    }
+
+    .download-btn:hover { background: #218838; }
+
+    .hidden { display: none; }
+
+    @media (max-width: 600px) {
+      .preview { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🖼️ ব্যাকগ্রাউন্ড রিমুভার</h1>
+    <p class="subtitle">ছবি আপলোড করুন, ব্রাউজারেই ব্যাকগ্রাউন্ড মুছে ফেলুন</p>
+
+    <div class="upload-area">
+      <input type="file" id="fileInput" accept="image/*" style="display:none">
+      <label for="fileInput" class="upload-btn">ছবি নির্বাচন করুন</label>
+    </div>
+
+    <div id="status" class="status hidden"></div>
+
+    <div id="preview" class="preview hidden">
+      <div class="preview-item">
+        <h3>আসল ছবি</h3>
+        <img id="originalImg" alt="Original">
+      </div>
+      <div class="preview-item">
+        <h3>রিমুভড ব্যাকগ্রাউন্ড</h3>
+        <img id="resultImg" alt="Result">
+      </div>
+    </div>
+
+    <a id="downloadBtn" class="download-btn hidden" download="removed-bg.png">⬇️ ডাউনলোড করুন</a>
+  </div>
+
+  <script type="module">
+    import { removeBackground } from 'https://cdn.jsdelivr.net/npm/@imgly/background-removal/+esm';
+
+    const fileInput = document.getElementById('fileInput');
+    const statusEl = document.getElementById('status');
+    const previewEl = document.getElementById('preview');
+    const originalImg = document.getElementById('originalImg');
+    const resultImg = document.getElementById('resultImg');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    let selectedFile = null;
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showStatus('শুধু ছবি ফাইল আপলোড করুন', true);
+        return;
+      }
+      selectedFile = file;
+      originalImg.src = URL.createObjectURL(file);
+      resultImg.src = '';
+      previewEl.classList.remove('hidden');
+      downloadBtn.classList.add('hidden');
+      showStatus('ছবি প্রস্তুত, ব্যাকগ্রাউন্ড রিমুভ করা হচ্ছে...');
+      processImage();
+    });
+
+    async function processImage() {
+      if (!selectedFile) return;
+
+      try {
+        showStatus('প্রথমবার মডেল ডাউনলোড হচ্ছে, অপেক্ষা করুন (কয়েক দশ সেকেন্ড)...');
+
+        const blob = await removeBackground(selectedFile, {
+          progress: (key, current, total) => {
+            if (key.includes('model') || key.includes('wasm')) {
+              const pct = Math.round((current / total) * 100);
+              showStatus(`মডেল ডাউনলোড হচ্ছে: ${pct}%`);
+            }
+          }
+        });
+
+        const url = URL.createObjectURL(blob);
+        resultImg.src = url;
+        downloadBtn.href = url;
+        downloadBtn.classList.remove('hidden');
+        showStatus('সম্পন্ন! নিচের বাটনে ক্লিক করে ডাউনলোড করুন।');
+      } catch (err) {
+        console.error(err);
+        showStatus('ব্যর্থ হয়েছে: ' + err.message, true);
+      }
+    }
+
+    function showStatus(msg, isError = false) {
+      statusEl.textContent = msg;
+      statusEl.style.background = isError ? '#ffe5e5' : '#f0f4ff';
+      statusEl.style.color = isError ? '#c00' : '#333';
+      statusEl.classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
